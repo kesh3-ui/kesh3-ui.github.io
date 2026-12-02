@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>kesh3 - Google 検索</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: #e9ecef;
+      color: #202124;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .app {
+      width: 100%;
+      max-width: 430px;
+      background: #fff;
+      min-height: 100vh;
+      padding-bottom: 100px;
+      box-shadow: 0 0 24px rgba(0,0,0,0.08);
+    }
+
+    /* 質問アコーディオン */
+    .faq-list { padding: 8px 16px 0; }
+    .faq-item { border-bottom: 1px solid #e8eaed; }
+    .faq-item:last-child { border-bottom: none; }
+    .faq-btn {
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      font-size: 16px;
+      color: #202124;
+      cursor: pointer;
+    }
+    .faq-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #f1f3f4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+    .faq-item.open .faq-icon { transform: rotate(180deg); }
+    .faq-answer {
+      display: none;
+      padding: 0 0 16px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #4d5156;
+    }
+    .faq-item.open .faq-answer { display: block; }
+
+    /* セクション区切り */
+    .divider { height: 8px; background: #f2f2f2; }
+
+    /* プロフィールヘッダー */
+    .profile-header {
+      padding: 16px 16px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .artist-name { font-size: 28px; font-weight: 400; line-height: 1.2; }
+    .artist-role { font-size: 14px; color: #5f6368; margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .icon-btn {
+      background: none;
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #5f6368;
+    }
+    .share-btn { border: 1px solid #dadce0; color: #202124; }
+
+    /* 写真横スクロール */
+    .gallery {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 0 16px;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .gallery::-webkit-scrollbar { display: none; }
+    .photo-card {
+      position: relative;
+      flex: 0 0 84%;
+      aspect-ratio: 4 / 4.4;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #181818;
+      scroll-snap-align: start;
+    }
+    .photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-source {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 24px 12px 10px;
+      font-size: 12px;
+      color: #fff;
+      background: linear-gradient(transparent, rgba(0,0,0,0.65));
+    }
+
+    /* 曲・アルバム2カラムカード */
+    .music-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 16px;
+    }
+    .music-card {
+      background: #f1f3f4;
+      border-radius: 16px;
+      padding: 12px;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+    .music-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .jackets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .jacket {
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #2b2b2b;
+    }
+    .jacket img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* SNS・配信リンク（検索結果風） */
+    .results { padding: 4px 16px 16px; }
+    .result-item {
+      display: block;
+      text-decoration: none;
+      padding: 14px 0;
+      border-top: 1px solid #e8eaed;
+    }
+    .result-site {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .site-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .badge-ig { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af); }
+    .badge-sp { background: #1db954; }
+    .badge-am { background: #fa243c; }
+    .site-name { font-size: 13px; color: #202124; line-height: 1.2; }
+    .site-url { font-size: 11px; color: #5f6368; }
+    .result-title { font-size: 18px; color: #1a0dab; font-weight: 400; margin-bottom: 4px; }
+    .result-desc { font-size: 13px; color: #4d5156; line-height: 1.5; }
+
+    /* 下部のGoogle検索風バー */
+    .bottom-bar-wrap {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 402px;
+      z-index: 10;
+    }
+    .bottom-bar {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid #e0e2e5;
+      border-radius: 999px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      font-size: 15px;
+      color: #202124;
+    }
+    .search-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* コピー完了トースト */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #202124;
+      color: #fff;
+      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <main class="app">
+
+    <!-- 質問コーナー -->
+    <section class="faq-list">
+      <div class="faq-item">
+        <button class="faq-btn">
+          <span>kesh3はどこ出身ですか？</span>
+          <span class="faq-icon">⌄</span>
+        </button>
+        <div class="faq-answer">福岡県北九州市出身です。</div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-btn">
+          <span>「kesh3」の読み方は？</span>
+          <span class="faq-icon">⌄</span>
+        </button>
+        <div class="faq-answer">「ケシリー」と読みます。</div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-btn">
+          <span>kesh3の代表曲は？</span>
+          <span class="faq-icon">⌄</span>
+        </button>
+        <div class="faq-answer">「Out of my league」です。Spotify・Apple Musicで配信中。</div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-btn">
+          <span>kesh3はどんなジャンル？</span>
+          <span class="faq-icon">⌄</span>
+        </button>
+        <div class="faq-answer">R&amp;B / SOULを中心に制作しています。</div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- プロフィール -->
+    <section class="profile-header">
+      <div>
+        <h1 class="artist-name">kesh3</h1>
+        <p class="artist-role">音楽家 / beat maker</p>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" aria-label="メニュー">⋮</button>
+        <button class="icon-btn share-btn" id="shareBtn" aria-label="共有">↑</button>
+      </div>
+    </section>
+
+    <!-- アー写（photo1.jpg / photo2.jpg） -->
+    <section class="gallery">
+      <div class="photo-card">
+        <img src="photo1.jpg" alt="kesh3 photo 1" />
+        <div class="photo-source">ソース: kesh3</div>
+      </div>
+      <div class="photo-card">
+        <img src="photo2.jpg" alt="kesh3 photo 2" />
+        <div class="photo-source">ソース: Instagram</div>
+      </div>
+    </section>
+
+    <!-- 曲・アルバム（jacket1.jpg〜6.jpg） -->
+    <section class="music-grid">
+      <a class="music-card" href="https://open.spotify.com/intl-ja/artist/2LCUFMjaYxIEyo1AveE2Tk?si=YNdOq0i-S2OkGvHgg7WwAA" target="_blank" rel="noopener">
+        <div class="music-card-head">
+          <span>曲</span>
+          <span>⌄</span>
+        </div>
+        <div class="jackets">
+          <div class="jacket"><img src="jacket1.jpg" alt="" /></div>
+          <div class="jacket"><img src="jacket2.jpg" alt="" /></div>
+          <div class="jacket"><img src="jacket3.jpg" alt="" /></div>
+        </div>
+      </a>
+
+      <a class="music-card" href="https://music.apple.com/jp/artist/kesh3/6836191678" target="_blank" rel="noopener">
+        <div class="music-card-head">
+          <span>アルバム</span>
+          <span>⌄</span>
+        </div>
+        <div class="jackets">
+          <div class="jacket"><img src="jacket4.jpg" alt="" /></div>
+          <div class="jacket"><img src="jacket5.jpg" alt="" /></div>
+          <div class="jacket"><img src="jacket6.jpg" alt="" /></div>
+        </div>
+      </a>
+    </section>
+
+    <!-- SNS & 配信リンク -->
+    <section class="results">
+      <a class="result-item" href="https://www.instagram.com/kesh3_t?dmpr=dXNsMGtuMWw4OXQ1&utm_source=qr" target="_blank" rel="noopener">
+        <div class="result-site">
+          <div class="site-badge badge-ig">IG</div>
+          <div>
+            <div class="site-name">Instagram</div>
+            <div class="site-url">https://www.instagram.com › kesh3_t</div>
+          </div>
+        </div>
+        <div class="result-title">kesh3 (@kesh3_t) • Instagram photos and videos</div>
+        <div class="result-desc">音楽家 / beat maker。R&amp;B / SOUL。最新リリースや制作風景はこちら。</div>
+      </a>
+
+      <a class="result-item" href="https://open.spotify.com/intl-ja/artist/2LCUFMjaYxIEyo1AveE2Tk?si=YNdOq0i-S2OkGvHgg7WwAA" target="_blank" rel="noopener">
+        <div class="result-site">
+          <div class="site-badge badge-sp">SP</div>
+          <div>
+            <div class="site-name">Spotify</div>
+            <div class="site-url">https://open.spotify.com › artist › kesh3</div>
+          </div>
+        </div>
+        <div class="result-title">kesh3 | Spotify</div>
+        <div class="result-desc">Spotifyでkesh3の楽曲「Out of my league」などを聴く。</div>
+      </a>
+
+      <a class="result-item" href="https://music.apple.com/jp/artist/kesh3/6836191678" target="_blank" rel="noopener">
+        <div class="result-site">
+          <div class="site-badge badge-am"></div>
+          <div>
+            <div class="site-name">Apple Music</div>
+            <div class="site-url">https://music.apple.com › jp › artist › kesh3</div>
+          </div>
+        </div>
+        <div class="result-title">kesh3 - Apple Music</div>
+        <div class="result-desc">Apple Musicでkesh3の楽曲やアルバムをチェック。</div>
+      </a>
+    </section>
+  </main>
+
+  <!-- 下部バー -->
+  <div class="bottom-bar-wrap">
+    <div class="bottom-bar">
+      <span>‹</span>
+      <span>≡</span>
+      <span class="search-pill" id="topBtn">🔍 kesh3</span>
+      <span>🎤</span>
+      <span>❐</span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">URLをコピーしました</div>
+
+  <script>
+    // 質問の開閉
+    document.querySelectorAll('.faq-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.classList.toggle('open');
+      });
+    });
+
+    // シェアボタンでURLコピー
+    document.getElementById('shareBtn').addEventListener('click', () => {
+      navigator.clipboard?.writeText(location.href);
+      const toast = document.getElementById('toast');
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1800);
+    });
+
+    // 下の検索バーを押すと一番上へ戻る
+    document.getElementById('topBtn').addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>
